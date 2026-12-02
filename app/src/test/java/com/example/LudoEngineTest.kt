@@ -139,4 +139,22 @@ class LudoEngineTest {
             assertEquals(5, LudoBoardGeometry.homeStretches.getValue(color).size)
         }
     }
+
+    @Test
+    fun `quick ludo variant initializes 2 tokens and wins when both finish`() {
+        val quickRules = GameRulesConfig(tokensPerPlayer = 2)
+        var state = LudoEngine.createInitialState(twoPlayerSeats(), quickRules)
+        assertEquals(2, state.players[0].tokens.size)
+        assertEquals(2, state.players[1].tokens.size)
+
+        val redTokens = state.players[0].tokens.mapIndexed { idx, t ->
+            if (idx == 0) t.copy(progress = 56) else t.copy(progress = 55)
+        }
+        state = state.copy(players = listOf(state.players[0].copy(tokens = redTokens), state.players[1]))
+
+        val rolledOne = LudoEngine.applyDiceRoll(state, 1)
+        val won = LudoEngine.applyMove(rolledOne, rolledOne.legalMoves.first().tokenId)
+        assertEquals(TurnPhase.GAME_OVER, won.phase)
+        assertEquals(PlayerColor.RED, won.winnerOrder.first())
+    }
 }

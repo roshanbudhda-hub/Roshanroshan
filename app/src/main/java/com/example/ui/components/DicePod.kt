@@ -63,7 +63,7 @@ fun DicePod(
         label = "diceRotation"
     )
 
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(size * 0.24f)
 
     Box(
         modifier = modifier
@@ -74,16 +74,16 @@ fun DicePod(
                 scaleY = scale
                 rotationZ = rotation
             }
-            .shadow(elevation = if (canRoll) 12.dp else 4.dp, shape = shape)
+            .shadow(elevation = if (canRoll) 8.dp else 2.dp, shape = shape)
             .clip(shape)
             .background(
-                brush = Brush.linearGradient(
-                    colors = listOf(IvoryBoard, IvoryTileAlt)
+                brush = Brush.verticalGradient(
+                    colors = listOf(Color.White, Color(0xFFE5E9F2))
                 )
             )
             .border(
-                width = if (canRoll) 3.dp else 1.5.dp,
-                color = if (canRoll) BrassGold else activeColor.primaryColor().copy(alpha = 0.55f),
+                width = if (canRoll) 2.2.dp else 1.2.dp,
+                color = if (canRoll) Color(0xFF475569) else Color(0xFF94A3B8),
                 shape = shape
             )
             .clickable(

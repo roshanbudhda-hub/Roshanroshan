@@ -17,6 +17,24 @@ class SoundEffectsManager {
     @Volatile
     var isEnabled: Boolean = true
 
+    fun playStartupJingle() {
+        if (!isEnabled) return
+        scope.launch {
+            val notes = listOf(523.25, 659.25, 783.99, 1046.50)
+            for ((idx, freq) in notes.withIndex()) {
+                playTone(freqHz = freq, durationMs = if (idx == 3) 210 else 85, volume = 0.42)
+                Thread.sleep(55)
+            }
+        }
+    }
+
+    fun playTap() {
+        if (!isEnabled) return
+        scope.launch {
+            playTone(freqHz = 780.0, durationMs = 28, volume = 0.28)
+        }
+    }
+
     fun playDiceRoll() {
         if (!isEnabled) return
         scope.launch {
@@ -39,6 +57,28 @@ class SoundEffectsManager {
             playTone(freqHz = 240.0, durationMs = 95, volume = 0.45)
             Thread.sleep(30)
             playTone(freqHz = 160.0, durationMs = 130, volume = 0.45)
+        }
+    }
+
+    fun playLadderClimb() {
+        if (!isEnabled) return
+        scope.launch {
+            val notes = listOf(440.0, 523.25, 659.25, 783.99)
+            for (freq in notes) {
+                playTone(freqHz = freq, durationMs = 55, volume = 0.30)
+                Thread.sleep(38)
+            }
+        }
+    }
+
+    fun playSnakeSlide() {
+        if (!isEnabled) return
+        scope.launch {
+            val notes = listOf(587.33, 466.16, 369.99, 277.18)
+            for (freq in notes) {
+                playTone(freqHz = freq, durationMs = 65, volume = 0.34)
+                Thread.sleep(42)
+            }
         }
     }
 

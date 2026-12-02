@@ -16,6 +16,30 @@ enum class PlayerType {
     OFF
 }
 
+enum class BoardTheme(val displayName: String) {
+    ROYAL_WOOD("Royal Wood"),
+    EMERALD_CLUB("Emerald Club"),
+    MIDNIGHT_NEON("Midnight Neon")
+}
+
+enum class TokenStyle(val displayName: String, val unlockCostCoins: Int) {
+    CLASSIC_PAWN("Classic Goti", 0),
+    STAR_DISC("Star Disc", 0),
+    ROYAL_CROWN("Crown Pin", 500),
+    CRYSTAL_SHIELD("Gem Shield", 800)
+}
+
+enum class GameVariant(val displayName: String, val tokensPerPlayer: Int) {
+    CLASSIC("Classic (4 Tokens)", 4),
+    QUICK("Quick Ludo (2 Tokens)", 2)
+}
+
+data class PlayerReaction(
+    val color: PlayerColor,
+    val label: String,
+    val timestampMs: Long
+)
+
 data class PlayerSeatConfig(
     val color: PlayerColor,
     val name: String,
@@ -25,7 +49,8 @@ data class PlayerSeatConfig(
 data class GameRulesConfig(
     val tripleSixForfeitsTurn: Boolean = true,
     val safeStarsEnabled: Boolean = true,
-    val autoMoveSingleOption: Boolean = false
+    val autoMoveSingleOption: Boolean = false,
+    val tokensPerPlayer: Int = 4
 )
 
 /**
@@ -97,7 +122,8 @@ data class GameState(
     val winnerOrder: List<PlayerColor> = emptyList(),
     val lastEvent: GameEvent? = null,
     val animatingTokenId: Int? = null,
-    val animatingProgress: Int? = null
+    val animatingProgress: Int? = null,
+    val recentRolls: List<Int> = emptyList()
 ) {
     val currentPlayer: PlayerState
         get() = players[currentTurnIndex]

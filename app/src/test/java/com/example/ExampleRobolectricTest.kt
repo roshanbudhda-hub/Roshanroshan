@@ -27,7 +27,7 @@ class ExampleRobolectricTest {
     fun `read string from context`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val appName = context.getString(R.string.app_name)
-        assertEquals("Roshan Ludo", appName)
+        assertEquals("Roshan Ko Ludo", appName)
     }
 
     @Test
@@ -38,8 +38,11 @@ class ExampleRobolectricTest {
             }
         }
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithText("Roshan Ludo").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("splash_screen").performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("play_vs_bots_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("pregame_play_button").performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("ludo_board_canvas").assertIsDisplayed()

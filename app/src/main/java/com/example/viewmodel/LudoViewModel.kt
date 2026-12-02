@@ -3,14 +3,18 @@ package com.example.viewmodel
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.audio.BackgroundMusicManager
 import com.example.audio.SoundEffectsManager
 import com.example.data.PreferencesRepository
 import com.example.data.UserPreferences
 import com.example.engine.LudoEngine
+import com.example.model.BoardTheme
 import com.example.model.GameEvent
 import com.example.model.GameRulesConfig
 import com.example.model.GameState
+import com.example.model.GameVariant
 import com.example.model.PlayerColor
+import com.example.model.PlayerReaction
 import com.example.model.PlayerSeatConfig
 import com.example.model.PlayerType
 import com.example.model.TurnPhase
@@ -27,26 +31,31 @@ import kotlin.random.Random
 
 data class MatchSetupState(
     val playerCount: Int = 4,
+    val variant: GameVariant = GameVariant.CLASSIC,
     val seats: List<PlayerSeatConfig> = defaultBotMatchSeats()
 )
 
 fun defaultBotMatchSeats(): List<PlayerSeatConfig> = listOf(
-    PlayerSeatConfig(PlayerColor.RED, "Roshan", PlayerType.HUMAN),
-    PlayerSeatConfig(PlayerColor.GREEN, "Maya Bot", PlayerType.BOT),
-    PlayerSeatConfig(PlayerColor.YELLOW, "Arjun Bot", PlayerType.BOT),
-    PlayerSeatConfig(PlayerColor.BLUE, "Kabir Bot", PlayerType.BOT)
+    PlayerSeatConfig(PlayerColor.BLUE, "Player 1", PlayerType.HUMAN),
+    PlayerSeatConfig(PlayerColor.RED, "Maya Bot", PlayerType.BOT),
+    PlayerSeatConfig(PlayerColor.GREEN, "Arjun Bot", PlayerType.BOT),
+    PlayerSeatConfig(PlayerColor.YELLOW, "Kabir Bot", PlayerType.BOT)
 )
 
 fun defaultPassAndPlaySeats(playerCount: Int = 4): List<PlayerSeatConfig> = listOf(
-    PlayerSeatConfig(PlayerColor.RED, "Player 1", PlayerType.HUMAN),
+    PlayerSeatConfig(PlayerColor.BLUE, "Player 1", PlayerType.HUMAN),
     PlayerSeatConfig(
-        PlayerColor.GREEN,
+        PlayerColor.RED,
         "Player 2",
         if (playerCount == 2) PlayerType.OFF else PlayerType.HUMAN
     ),
-    PlayerSeatConfig(PlayerColor.YELLOW, if (playerCount == 2) "Player 2" else "Player 3", PlayerType.HUMAN),
     PlayerSeatConfig(
-        PlayerColor.BLUE,
+        PlayerColor.GREEN,
+        if (playerCount == 2) "Player 2" else "Player 3",
+        PlayerType.HUMAN
+    ),
+    PlayerSeatConfig(
+        PlayerColor.YELLOW,
         "Player 4",
         if (playerCount < 4) PlayerType.OFF else PlayerType.HUMAN
     )
@@ -56,6 +65,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
 
     private val prefsRepo = PreferencesRepository(application.applicationContext)
     private val soundEffects = SoundEffectsManager()
+    private val bgMusic = BackgroundMusicManager()
 
     val preferences: StateFlow<UserPreferences> = prefsRepo.preferences
         .stateIn(
@@ -75,24 +85,68 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
     )
     val gameState: StateFlow<GameState> = _gameState.asStateFlow()
 
+    private val _activeReaction = MutableStateFlow<PlayerReaction?>(null)
+    val activeReaction: StateFlow<PlayerReaction?> = _activeReaction.asStateFlow()
+
     private val _hapticTrigger = MutableStateFlow(0L)
     val hapticTrigger: StateFlow<Long> = _hapticTrigger.asStateFlow()
 
     private var activeSeats: List<PlayerSeatConfig> = defaultBotMatchSeats()
+    private var activeVariant: GameVariant = GameVariant.CLASSIC
     private var turnJob: Job? = null
+    private var reactionJob: Job? = null
     private var matchResultRecorded = false
+
+    private var startupChimePlayed = false
 
     init {
         viewModelScope.launch {
             preferences.collect { prefs ->
                 soundEffects.isEnabled = prefs.soundEnabled
+                bgMusic.setEnabled(prefs.musicEnabled)
+                if (!startupChimePlayed) {
+                    startupChimePlayed = true
+                    if (prefs.soundEnabled) {
+                        soundEffects.playStartupJingle()
+                    }
+                }
             }
+        }
+    }
+
+    fun onAppForeground() {
+        bgMusic.onForeground()
+    }
+
+    fun onAppBackground() {
+        bgMusic.onBackground()
+    }
+
+    fun toggleMusic() {
+        soundEffects.playTap()
+        viewModelScope.launch {
+            prefsRepo.setMusicEnabled(!preferences.value.musicEnabled)
         }
     }
 
     fun toggleSound() {
         viewModelScope.launch {
-            prefsRepo.setSoundEnabled(!preferences.value.soundEnabled)
+            val next = !preferences.value.soundEnabled
+            prefsRepo.setSoundEnabled(next)
+            if (next) soundEffects.playTap()
+        }
+    }
+
+    fun playUiTap() {
+        soundEffects.playTap()
+    }
+
+    fun claimDailyBonus() {
+        soundEffects.playHomeReached()
+        emitHaptic()
+        viewModelScope.launch {
+            val epochDay = System.currentTimeMillis() / 86_400_000L
+            prefsRepo.claimDailyBonus(currentEpochDay = epochDay, amount = 500)
         }
     }
 
@@ -120,18 +174,83 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun setBoardTheme(theme: BoardTheme) {
+        viewModelScope.launch {
+            prefsRepo.setBoardTheme(theme)
+        }
+    }
+
+    fun selectOrUnlockTokenStyle(style: com.example.model.TokenStyle) {
+        soundEffects.playTap()
+        viewModelScope.launch {
+            val ok = prefsRepo.selectOrUnlockTokenStyle(style)
+            if (ok) {
+                soundEffects.playHomeReached()
+                emitHaptic()
+            }
+        }
+    }
+
+    fun performLuckySpin(coinsWon: Int, diamondsWon: Int, useFreeSpin: Boolean) {
+        soundEffects.playHomeReached()
+        emitHaptic()
+        viewModelScope.launch {
+            val epochDay = System.currentTimeMillis() / 86_400_000L
+            prefsRepo.performSpinReward(
+                currentEpochDay = epochDay,
+                useFreeSpin = useFreeSpin,
+                spinCostCoins = 100,
+                coinsWon = coinsWon,
+                diamondsWon = diamondsWon
+            )
+        }
+    }
+
+    fun resetStats() {
+        viewModelScope.launch {
+            prefsRepo.resetStats()
+        }
+    }
+
+    fun sendHumanReaction(label: String) {
+        val state = _gameState.value
+        val targetPlayer = if (state.currentPlayer.type == PlayerType.HUMAN) {
+            state.currentPlayer
+        } else {
+            state.players.firstOrNull { it.type == PlayerType.HUMAN } ?: state.currentPlayer
+        }
+        emitReaction(targetPlayer.color, label)
+    }
+
+    private fun emitReaction(color: PlayerColor, label: String) {
+        reactionJob?.cancel()
+        _activeReaction.value = PlayerReaction(
+            color = color,
+            label = label,
+            timestampMs = System.currentTimeMillis()
+        )
+        reactionJob = viewModelScope.launch {
+            delay(2200)
+            _activeReaction.value = null
+        }
+    }
+
+    fun updateGameVariant(variant: GameVariant) {
+        _setupState.update { it.copy(variant = variant) }
+    }
+
     fun applySetupPreset(playerCount: Int, vsBots: Boolean) {
         val seats = if (vsBots) {
             listOf(
-                PlayerSeatConfig(PlayerColor.RED, "Roshan", PlayerType.HUMAN),
+                PlayerSeatConfig(PlayerColor.BLUE, "Player 1", PlayerType.HUMAN),
                 PlayerSeatConfig(
-                    PlayerColor.GREEN,
+                    PlayerColor.RED,
                     "Maya Bot",
                     if (playerCount == 2) PlayerType.OFF else PlayerType.BOT
                 ),
-                PlayerSeatConfig(PlayerColor.YELLOW, "Arjun Bot", PlayerType.BOT),
+                PlayerSeatConfig(PlayerColor.GREEN, if (playerCount == 2) "Player 2 Bot" else "Arjun Bot", PlayerType.BOT),
                 PlayerSeatConfig(
-                    PlayerColor.BLUE,
+                    PlayerColor.YELLOW,
                     "Kabir Bot",
                     if (playerCount < 4) PlayerType.OFF else PlayerType.BOT
                 )
@@ -139,7 +258,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
         } else {
             defaultPassAndPlaySeats(playerCount)
         }
-        _setupState.value = MatchSetupState(playerCount = playerCount, seats = seats)
+        _setupState.update { it.copy(playerCount = playerCount, seats = seats) }
     }
 
     fun updatePlayerCount(count: Int) {
@@ -148,12 +267,12 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
             val updatedSeats = current.seats.map { seat ->
                 when (clamped) {
                     2 -> when (seat.color) {
-                        PlayerColor.RED, PlayerColor.YELLOW ->
+                        PlayerColor.BLUE, PlayerColor.GREEN ->
                             if (seat.type == PlayerType.OFF) seat.copy(type = PlayerType.HUMAN) else seat
                         else -> seat.copy(type = PlayerType.OFF)
                     }
                     3 -> when (seat.color) {
-                        PlayerColor.BLUE -> seat.copy(type = PlayerType.OFF)
+                        PlayerColor.YELLOW -> seat.copy(type = PlayerType.OFF)
                         else -> if (seat.type == PlayerType.OFF) seat.copy(type = PlayerType.BOT) else seat
                     }
                     else -> if (seat.type == PlayerType.OFF) seat.copy(type = PlayerType.BOT) else seat
@@ -196,22 +315,44 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
 
     fun startQuickVsBots() {
         applySetupPreset(playerCount = 4, vsBots = true)
+        _setupState.update { it.copy(variant = GameVariant.CLASSIC) }
+        startMatchFromSetup()
+    }
+
+    fun startQuickBlitzVsBots() {
+        applySetupPreset(playerCount = 4, vsBots = true)
+        _setupState.update { it.copy(variant = GameVariant.QUICK) }
         startMatchFromSetup()
     }
 
     fun startQuickPassAndPlay() {
         applySetupPreset(playerCount = 4, vsBots = false)
+        _setupState.update { it.copy(variant = GameVariant.CLASSIC) }
+        startMatchFromSetup()
+    }
+
+    fun startQuickTwoPlayerDuel() {
+        applySetupPreset(playerCount = 2, vsBots = false)
+        _setupState.update { it.copy(variant = GameVariant.CLASSIC) }
+        startMatchFromSetup()
+    }
+
+    fun startMatchWithConfig(vsBots: Boolean, variant: GameVariant, playerCount: Int) {
+        applySetupPreset(playerCount = playerCount.coerceIn(2, 4), vsBots = vsBots)
+        _setupState.update { it.copy(variant = variant) }
         startMatchFromSetup()
     }
 
     fun startMatchFromSetup() {
         val prefs = preferences.value
+        val setup = _setupState.value
         val rules = GameRulesConfig(
             tripleSixForfeitsTurn = prefs.tripleSixForfeit,
             safeStarsEnabled = prefs.safeStarsEnabled,
-            autoMoveSingleOption = prefs.autoMoveSingleOption
+            autoMoveSingleOption = prefs.autoMoveSingleOption,
+            tokensPerPlayer = setup.variant.tokensPerPlayer
         )
-        startMatch(_setupState.value.seats, rules)
+        startMatch(setup.seats, setup.variant, rules)
     }
 
     fun restartCurrentMatch() {
@@ -219,15 +360,23 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
         val rules = GameRulesConfig(
             tripleSixForfeitsTurn = prefs.tripleSixForfeit,
             safeStarsEnabled = prefs.safeStarsEnabled,
-            autoMoveSingleOption = prefs.autoMoveSingleOption
+            autoMoveSingleOption = prefs.autoMoveSingleOption,
+            tokensPerPlayer = activeVariant.tokensPerPlayer
         )
-        startMatch(activeSeats, rules)
+        startMatch(activeSeats, activeVariant, rules)
     }
 
-    private fun startMatch(seats: List<PlayerSeatConfig>, rules: GameRulesConfig) {
+    private fun startMatch(
+        seats: List<PlayerSeatConfig>,
+        variant: GameVariant,
+        rules: GameRulesConfig
+    ) {
         turnJob?.cancel()
+        reactionJob?.cancel()
+        _activeReaction.value = null
         matchResultRecorded = false
         activeSeats = seats
+        activeVariant = variant
         _gameState.value = LudoEngine.createInitialState(seats = seats, rules = rules)
         scheduleBotTurnIfNeeded()
     }
@@ -236,6 +385,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
         val state = _gameState.value
         if (state.phase != TurnPhase.WAITING_TO_ROLL) return
         if (state.currentPlayer.type != PlayerType.HUMAN) return
+        soundEffects.playTap()
         triggerDiceRoll()
     }
 
@@ -244,11 +394,14 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
         if (state.phase != TurnPhase.SELECTING_TOKEN) return
         if (state.currentPlayer.type != PlayerType.HUMAN) return
         if (state.legalMoves.none { it.tokenId == tokenId }) return
+        soundEffects.playTap()
         executeAnimatedMove(tokenId)
     }
 
     fun abortMatch() {
         turnJob?.cancel()
+        reactionJob?.cancel()
+        _activeReaction.value = null
     }
 
     private fun triggerDiceRoll() {
@@ -258,7 +411,6 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
             emitHaptic()
 
             _gameState.update { it.copy(phase = TurnPhase.ROLLING_DICE) }
-            // Cycle dice faces smoothly for tactile feedback
             repeat(6) {
                 _gameState.update { st -> st.copy(diceValue = Random.nextInt(1, 7)) }
                 delay(65)
@@ -269,7 +421,6 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
             _gameState.value = afterRoll
 
             if (afterRoll.phase == TurnPhase.WAITING_TO_ROLL) {
-                // No legal moves or triple-six forfeit: pause briefly so user reads status
                 delay(750)
                 scheduleBotTurnIfNeeded()
                 return@launch
@@ -302,6 +453,7 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
     private suspend fun executeAnimatedMoveInternal(tokenId: Int) {
         val current = _gameState.value
         val move = current.legalMoves.firstOrNull { it.tokenId == tokenId } ?: return
+        val moverType = current.currentPlayer.type
 
         _gameState.update {
             it.copy(
@@ -312,7 +464,6 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         if (move.fromProgress < 0) {
-            // Hop out of yard onto start square
             delay(90)
             _gameState.update { it.copy(animatingProgress = move.toProgress) }
             soundEffects.playStep()
@@ -333,9 +484,15 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                 if (evt.capturedOpponent) {
                     soundEffects.playCapture()
                     emitHaptic()
+                    if (moverType == PlayerType.BOT) {
+                        emitReaction(evt.color, "⚡ Boom!")
+                    }
                 } else if (evt.reachedHome) {
                     soundEffects.playHomeReached()
                     emitHaptic()
+                    if (moverType == PlayerType.BOT) {
+                        emitReaction(evt.color, "👑 Home!")
+                    }
                 }
             }
             is GameEvent.MatchEnded -> {
@@ -344,7 +501,13 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
                 if (!matchResultRecorded) {
                     matchResultRecorded = true
                     val winnerType = afterMove.players.firstOrNull { it.color == evt.winner }?.type
-                    prefsRepo.recordMatchResult(humanWon = (winnerType == PlayerType.HUMAN))
+                    val humanWon = winnerType == PlayerType.HUMAN
+                    val reward = if (humanWon) {
+                        if (activeVariant == GameVariant.CLASSIC) 250 else 150
+                    } else {
+                        0
+                    }
+                    prefsRepo.recordMatchResult(humanWon = humanWon, rewardCoins = reward)
                 }
             }
             else -> Unit
@@ -372,6 +535,8 @@ class LudoViewModel(application: Application) : AndroidViewModel(application) {
 
     override fun onCleared() {
         turnJob?.cancel()
+        reactionJob?.cancel()
+        bgMusic.release()
         super.onCleared()
     }
 }

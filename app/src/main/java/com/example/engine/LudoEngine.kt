@@ -20,9 +20,10 @@ object LudoEngine {
         val activeSeats = seats.filter { it.type != PlayerType.OFF }
         require(activeSeats.size >= 2) { "At least 2 active players are required." }
 
+        val tokensPerPlayer = rules.tokensPerPlayer.coerceIn(1, 4)
         var nextTokenId = 0
         val players = activeSeats.map { seat ->
-            val tokens = List(4) { idx ->
+            val tokens = List(tokensPerPlayer) { idx ->
                 TokenState(
                     id = nextTokenId++,
                     color = seat.color,
@@ -125,7 +126,11 @@ object LudoEngine {
             )
         }
 
-        val tempState = state.copy(players = updatedPlayers, diceValue = roll)
+        val tempState = state.copy(
+            players = updatedPlayers,
+            diceValue = roll,
+            recentRolls = (state.recentRolls + roll).takeLast(4)
+        )
         val moves = calculateLegalMoves(tempState, roll)
 
         if (moves.isEmpty()) {

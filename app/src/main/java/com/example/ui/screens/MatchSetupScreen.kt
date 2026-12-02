@@ -23,8 +23,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -45,13 +45,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.UserPreferences
+import com.example.model.GameVariant
 import com.example.model.PlayerColor
 import com.example.model.PlayerSeatConfig
 import com.example.model.PlayerType
@@ -70,6 +70,7 @@ fun MatchSetupScreen(
     setupState: MatchSetupState,
     preferences: UserPreferences,
     onBack: () -> Unit,
+    onSelectVariant: (GameVariant) -> Unit,
     onSelectPlayerCount: (Int) -> Unit,
     onApplyPreset: (playerCount: Int, vsBots: Boolean) -> Unit,
     onUpdateSeatName: (PlayerColor, String) -> Unit,
@@ -120,7 +121,7 @@ fun MatchSetupScreen(
                     )
                 }
 
-                // Player Count & Preset
+                // Game Variant & Player Count
                 Surface(
                     shape = RoundedCornerShape(18.dp),
                     color = MidnightCard,
@@ -130,6 +131,39 @@ fun MatchSetupScreen(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
+                        Text(
+                            text = "Match Format",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = BrassGold
+                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            GameVariant.entries.forEach { variant ->
+                                val selected = setupState.variant == variant
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = { onSelectVariant(variant) },
+                                    label = {
+                                        Text(
+                                            text = variant.displayName,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = BrassGold,
+                                        selectedLabelColor = TextOnGold,
+                                        containerColor = MidnightElevated,
+                                        labelColor = TextPrimary
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("variant_${variant.name.lowercase()}")
+                                )
+                            }
+                        }
+
                         Text(
                             text = "Players",
                             style = MaterialTheme.typography.titleMedium,

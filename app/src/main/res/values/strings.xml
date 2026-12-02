@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Roshan Ludo</string>
+    <string name="app_name">Roshan Ko Ludo</string>
     <string name="tagline">Classic Tabletop Strategy</string>
     <string name="play_vs_bots">Play vs Bots</string>
     <string name="play_vs_bots_desc">Challenge 1 to 3 smart AI opponents</string>
