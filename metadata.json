@@ -1,0 +1,6 @@
+{
+  "name": "Roshan Ludo",
+  "description": "Classic 2 to 4 player Ludo board game with smart AI bots, Pass & Play mode, animated dice, and authentic rules.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

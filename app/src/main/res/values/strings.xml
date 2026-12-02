@@ -1,0 +1,25 @@
+<resources>
+    <string name="app_name">Roshan Ludo</string>
+    <string name="tagline">Classic Tabletop Strategy</string>
+    <string name="play_vs_bots">Play vs Bots</string>
+    <string name="play_vs_bots_desc">Challenge 1 to 3 smart AI opponents</string>
+    <string name="pass_and_play">Pass &amp; Play</string>
+    <string name="pass_and_play_desc">2 to 4 friends on one device</string>
+    <string name="custom_match">Custom Match</string>
+    <string name="custom_match_desc">Customize names, colors &amp; rules</string>
+    <string name="how_to_play">How to Play</string>
+    <string name="start_match">Start Match</string>
+    <string name="roll_dice">Roll Dice</string>
+    <string name="play_again">Play Again</string>
+    <string name="back_to_home">Back to Home</string>
+    <string name="leave_match_title">Leave Current Match?</string>
+    <string name="leave_match_message">Your current board progress will be lost if you return to the lobby.</string>
+    <string name="stay">Keep Playing</string>
+    <string name="leave">Leave Match</string>
+    <string name="cd_hero_banner">Roshan Ludo wooden game board with colorful pawns and dice</string>
+    <string name="cd_back">Navigate back</string>
+    <string name="cd_rules">Game rules</string>
+    <string name="cd_sound_toggle">Toggle sound effects</string>
+    <string name="cd_haptics_toggle">Toggle vibration feedback</string>
+    <string name="cd_dice">Game dice</string>
+</resources>
